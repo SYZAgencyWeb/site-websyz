@@ -73,7 +73,23 @@ prep.onclick=()=>{const bad=[...document.querySelectorAll('#coord input')].find(
 const val=i=>$(i).value.trim();$('#coord').oninput=reset;
 const pick=i=>$(i+' [aria-pressed=true]').textContent;
 const stop=()=>{clearTimeout(timer);hold.classList.remove('on')};
-const start=()=>{stop();hold.classList.add('on');timer=setTimeout(()=>{stop();after.textContent='Envoyez l’e-mail qui s’ouvre. Sinon, écrivez à syzagencyweb@gmail.com.';location.href='mailto:syzagencyweb@gmail.com?subject='+encodeURIComponent('Devis : '+pick('#quoi'))+'&body='+encodeURIComponent(['Nom : '+val('#nom'),'Téléphone : '+val('#tel'),'E-mail : '+val('#mail'),'Moment pour l’appel : '+val('#heure'),'Délai souhaité : '+pick('#quand')].join('\n'))},1300)};
+// La demande part dans le CRM de l'agence. S'il ne répond pas, le visiteur peut l'envoyer par e-mail.
+const CRM='https://syz-crm.syz-agency-crm.workers.dev/api/devis';
+const lettre=()=>'mailto:syzagencyweb@gmail.com?subject='+encodeURIComponent('Devis : '+pick('#quoi'))+'&body='+encodeURIComponent(['Nom : '+val('#nom'),'Téléphone : '+val('#tel'),'E-mail : '+val('#mail'),'Moment pour l’appel : '+val('#heure'),'Projet : '+pick('#quoi'),'Délai souhaité : '+pick('#quand')].join('\r\n'));
+const envoyer=async()=>{
+  hold.disabled=true;after.textContent='Envoi en cours…';
+  try{
+    const r=await fetch(CRM,{method:'POST',headers:{'Content-Type':'application/json'},signal:AbortSignal.timeout(12000),body:JSON.stringify({nom:val('#nom'),tel:val('#tel'),mail:val('#mail'),heure:val('#heure'),quoi:pick('#quoi'),quand:pick('#quand'),site:val('#site')})});
+    if(r.status===400){const {erreur}=await r.json();reset();after.textContent=erreur}
+    else if(!r.ok)throw 0;
+    else{prep.hidden=hold.hidden=true;after.textContent='Merci, votre demande est bien arrivée. Nous vous rappelons au '+val('#tel')+'.'}
+  }catch{
+    const a=document.createElement('a');a.href=lettre();a.textContent='Envoyez-nous votre demande par e-mail';
+    after.replaceChildren('L’envoi n’a pas marché. ',a,', elle est déjà écrite.');
+  }
+  hold.disabled=false;
+};
+const start=()=>{stop();if(hold.disabled)return;hold.classList.add('on');timer=setTimeout(()=>{stop();envoyer()},1300)};
 hold.onpointerdown=start;['pointerup','pointerleave','pointercancel','blur','keyup'].forEach(n=>hold.addEventListener(n,stop));
 hold.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat){e.preventDefault();start()}};
 if(!still){
